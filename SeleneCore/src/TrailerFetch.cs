@@ -96,12 +96,33 @@ namespace Selene
                 {
                     var id = list[i];
                     if (browsed.Add(id)) tried.Remove(id);
+                    // selected again with its logo or background still missing (a game added by hand got neither: it had been
+                    // checked once, before anything was there to find): looked at again, at most once a minute
+                    else if (tried.Contains(id) && WantArt && ArtMissing(id) && RetryDue(id)) tried.Remove(id);
                     if (tried.Contains(id)) continue;
                     queue.Remove(id);
                     queue.AddFirst(id);
                 }
             }
             Start();
+        }
+
+        private static readonly Dictionary<Guid, DateTime> artRetried = new Dictionary<Guid, DateTime>();
+        private static bool RetryDue(Guid id)
+        {
+            DateTime last;
+            if (artRetried.TryGetValue(id, out last) && (DateTime.UtcNow - last).TotalSeconds < 60) return false;
+            artRetried[id] = DateTime.UtcNow;
+            return true;
+        }
+        private static bool ArtMissing(Guid id)
+        {
+            try
+            {
+                var logo = System.IO.Path.Combine(HomeNav.Api.Paths.ConfigurationPath, "ExtraMetadata", "games", id.ToString(), "logo.png");
+                return !System.IO.File.Exists(logo) || !System.IO.File.Exists(System.IO.Path.Combine(SelenePaths.Media("Hero"), id + ".jpg"));
+            }
+            catch { return false; }
         }
 
         // "Whole library": every game, the last played first, behind the ones being looked at
@@ -248,6 +269,7 @@ namespace Selene
             if (!needLogo && !needHero && !sharpen) return;
             var none = System.IO.Path.Combine(SelenePaths.Media("Trailers"), g.Id + ".noart");
             if (System.IO.File.Exists(none) && (DateTime.Now - System.IO.File.GetLastWriteTime(none)).TotalDays < 7) return;
+            HomeNav.Log("art download: " + g.Name + ": looking for" + (needLogo ? " a logo" : "") + (needHero ? " a background" : "") + (sharpen ? " a sharper background" : ""));
             var id = steamId();
             if (string.IsNullOrEmpty(id))
             {

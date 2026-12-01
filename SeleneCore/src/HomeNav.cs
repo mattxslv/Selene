@@ -7863,6 +7863,15 @@ namespace Selene
             catch { }
         }
 
+        // the loading art's slow drift: from Spotlight's size (1.0) to 1 + ArtDrift over ArtDriftSeconds (SineEase out)
+        private const double ArtDrift = 0.08, ArtDriftSeconds = 20;
+        private static DateTime artDriftStart;
+        private static double ArtDriftNow()
+        {
+            double t = Math.Min(1, Math.Max(0, (DateTime.UtcNow - artDriftStart).TotalSeconds / ArtDriftSeconds));
+            return 1 + ArtDrift * Math.Sin(t * Math.PI / 2);
+        }
+
         private static void ShowCoverWindow(Window main, Guid gameId)
         {
             try
@@ -7890,14 +7899,17 @@ namespace Selene
                     // start-up blocks (about 120 ms) don't show in it.
                     var bmp = LoadNow(bg, (int)Math.Max(1920, main.ActualWidth));
                     handoverArt = bmp;
+                    // the drift starts at Spotlight's own size (1.0): starting 4% larger, the art visibly grew while it
+                    // cross-faded over Spotlight's picture of it (two sizes at once: it looked like it bounced)
+                    artDriftStart = DateTime.UtcNow;
                     var art = new OffThread(sz =>
                     {
                         var img = new Image { Source = bmp, Stretch = artStretch, RenderTransformOrigin = new Point(0.5, 0.5) };
                         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-                        var zoom = new ScaleTransform(moveArt ? 1.04 : 1, moveArt ? 1.04 : 1);
+                        var zoom = new ScaleTransform(1, 1);
                         img.RenderTransform = zoom;
-                        if (moveArt) zoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.04, 1.12, TimeSpan.FromSeconds(20)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut } });
-                        if (moveArt) zoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.04, 1.12, TimeSpan.FromSeconds(20)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut } });
+                        if (moveArt) zoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 1 + ArtDrift, TimeSpan.FromSeconds(ArtDriftSeconds)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut } });
+                        if (moveArt) zoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, 1 + ArtDrift, TimeSpan.FromSeconds(ArtDriftSeconds)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut } });
                         return img;
                     }, "Selene loading art", true);
                     scene.Children.Add(art);
@@ -8043,7 +8055,7 @@ namespace Selene
                         // A new window's first frame is empty (a black flash, #138), so it draws the art off screen and only then
                         // comes on screen, before the loading screen leaves Playnite's window.
                         var drawnArt = new Grid { Background = Brushes.Black };
-                        double zoom = moveArt ? 1.04 : 1;
+                        double zoom = moveArt ? ArtDriftNow() : 1;   // the size the live art has drifted to by now
                         drawnArt.Children.Add(new Image { Source = seamlessArt, Stretch = artStretch, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(zoom, zoom) });
                         cwShow.Content = drawnArt;
                         cwShow.Left = -20000;
@@ -8063,8 +8075,11 @@ namespace Selene
                 var softOut = new QuinticEase { EasingMode = EasingMode.EaseOut };
                 // art up from black, then a slow drift for as long as the game takes to load (the drift runs on the art's own thread)
                 // art cross-fades in over the home still (user preferred this to a console-style slide)
-                dimLayer.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(900)) { BeginTime = TimeSpan.FromMilliseconds(300) });
+                // the dim comes on once the loading screen has its own window: the picture shown during the move is the bare art,
+                // so a dim already half on brightened in one frame, held, then darkened again
+                Action startDim = () => dimLayer.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(900)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
                 pendingLogo = null;
+                Action logoIn = null;
                 if (logoEl != null)
                 {
                     // logo: a soft fade while it rises gently into place (no zoom - user preference). It starts after the art
@@ -8077,14 +8092,15 @@ namespace Selene
                     logoGroup.Children.Add(rise);
                     logoEl.RenderTransform = logoGroup;
                     var logoTarget = logoEl;
-                    Action startLogo = () =>
+                    logoIn = () =>
                     {
                         logoTarget.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(750)) { BeginTime = at, EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut } });
                         rise.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(30, 0, TimeSpan.FromMilliseconds(1000)) { BeginTime = at, EasingFunction = softOut });
                     };
-                    if (removeCoverOverlay != null) pendingLogo = startLogo;  // still fading in inside Playnite's window
-                    else startLogo();
                 }
+                Action afterMove = () => { startDim(); if (logoIn != null) logoIn(); };
+                if (removeCoverOverlay != null) pendingLogo = afterMove;  // still fading in inside Playnite's window
+                else afterMove();
             }
             catch (Exception ex) { Log("cover window failed: " + ex.Message); }
         }

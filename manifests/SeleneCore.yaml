@@ -2,7 +2,7 @@ AddonId: SeleneCore_cd424c29-97f4-4dd0-aa66-4d8e01cc8724
 Packages:
   - Version: 1.5.8
     RequiredApiVersion: 6.0.0
-    ReleaseDate: 2026-11-24
+    ReleaseDate: 2026-12-01
     PackageUrl: https://github.com/mattxslv/Selene/releases/download/v1.5.8/SeleneCore.pext
     Changelog:
       - >-

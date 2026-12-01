@@ -4,8 +4,10 @@ Selene (theme) and Selene Core (add-on) share one version number and are release
 
 ## Unreleased
 
-## 1.5.8 - 2026-11-24
+## 1.5.8 - 2026-12-01
 
+- Starting a game: the loading screen's art no longer jumps in size as it fades in over Spotlight (it started 4% larger than Spotlight's picture of it), and no longer brightens for a moment when the loading screen takes over the screen. The logo and shade come in smoothly after it.
+- A game whose logo or background didn't come at first (one you added by hand, for example) gets it when you select it again, instead of only after a restart.
 - Quicker, smoother return when a game closes (Discussion #206): Selene notices the game's window closing within a quarter second (it could take 1-2 s), comes back as soon as the game has really ended instead of always waiting over a second, and no longer stutters as the home fades in (the sound and the library update wait until it is on screen). Launchers that hand over to the game (Rockstar, EA app) are still waited for. Games > Quick return after a game turns it off.
 - Spotlight: LT / RT (L2 / R2) jump about ten games along the row, gliding like any move; hold one to go to the start or end of the row as before (#181). Spotlight > Page with LT / RT turns it off.
 - New Look > Shuffle my wallpapers switch (off at first): when your background is one of your own wallpapers, Selene starts with a different one of them each time (#205).

@@ -2,7 +2,7 @@ AddonId: Selene_a98e0027-fa6a-4f5e-a087-bad8d69f2443
 Packages:
   - Version: 1.5.8
     RequiredApiVersion: 2.10.0
-    ReleaseDate: 2026-11-24
+    ReleaseDate: 2026-12-01
     PackageUrl: https://github.com/mattxslv/Selene/releases/download/v1.5.8/Selene.pthm
     Changelog:
       - >-
